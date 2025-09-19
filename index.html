@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Watermark Editor</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #e0e0e0;
+            background-color: #121212;
+            padding: 0;
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .container {
+            width: 100%;
+            height: 100%;
+            background-color: #1e1e1e;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        h1 {
+            text-align: center;
+            margin-bottom: 15px;
+            color: #bb86fc;
+            font-size: 1.5rem;
+        }
+        
+        .upload-section {
+            margin-bottom: 15px;
+            padding: 20px;
+            border: 2px dashed #444;
+            border-radius: 8px;
+            text-align: center;
+            background-color: #252525;
+        }
+        
+        .button {
+            background-color: rgba(30, 30, 30, 0.7);
+            color: white;
+            border: 1px solid #bb86fc;
+            padding: 12px 20px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+            transition: all 0.3s;
+            backdrop-filter: blur(5px);
+        }
+        
+        .button:hover {
+            background-color: rgba(187, 134, 252, 0.2);
+        }
+        
+        .button.save {
+            border-color: #03dac6;
+        }
+        
+        .button.save:hover {
+            background-color: rgba(3, 218, 198, 0.2);
+        }
+        
+        .editor-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            flex: 1;
+            overflow: hidden;
+        }
+        
+        .canvas-container {
+            position: relative;
+            margin-bottom: 15px;
+            border: 1px solid #333;
+            overflow: auto;
+            width: 100%;
+            flex: 1;
+            background-color: #2d2d2d;
+            -webkit-overflow-scrolling: touch;
+        }
+        
+        #pdf-image {
+            display: block;
+            max-width: 100%;
+            max-height: 100%;
+        }
+        
+        .overlay-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .watermark {
+            position: absolute;
+            pointer-events: all;
+            border: 2px dashed rgba(187, 134, 252, 0.5);
+            cursor: move;
+            overflow: hidden;
+            touch-action: none;
+        }
+        
+        .watermark img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            pointer-events: none;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            margin-top: 15px;
+            flex-wrap: wrap;
+            padding: 10px;
+            background-color: rgba(30, 30, 30, 0.7);
+            border-radius: 50px;
+            backdrop-filter: blur(5px);
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        /* Мобильная адаптация */
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+            }
+            
+            h1 {
+                font-size: 1.3rem;
+            }
+            
+            .button {
+                padding: 10px 16px;
+                font-size: 14px;
+            }
+            
+            .canvas-container {
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 70px;
+                margin-bottom: 0;
+                border: none;
+                z-index: 10;
+            }
+            
+            .controls {
+                position: fixed;
+                bottom: 10px;
+                left: 50%;
+                transform: translateX(-50%);
+                z-index: 100;
+                margin-top: 0;
+                width: auto;
+            }
+            
+            .upload-section {
+                padding: 15px;
+            }
+        }
+        
+        /* Стили для удаления водяного знака */
+        .watermark-close {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            width: 24px;
+            height: 24px;
+            background-color: #ff5c5c;
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            cursor: pointer;
+            z-index: 10;
+            border: 1px solid white;
+        }
+        
+        .scale-controls {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            display: flex;
+            flex-direction: column;
+            z-index: 20;
+            background-color: rgba(30, 30, 30, 0.7);
+            border-radius: 20px;
+            overflow: hidden;
+            backdrop-filter: blur(5px);
+            border: 1px solid #444;
+        }
+        
+        .scale-btn {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            background-color: rgba(30, 30, 30, 0.5);
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        
+        .scale-btn:hover {
+            background-color: rgba(187, 134, 252, 0.3);
+        }
+        
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            background-color: #2ecc71;
+            color: white;
+            border-radius: 5px;
+            z-index: 1000;
+            opacity: 0;
+            transform: translateY(-20px);
+            transition: opacity 0.3s, transform 0.3s;
+        }
+        
+        .notification.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>PDF Watermark Editor</h1>
+        
+        <div class="upload-section" id="upload-section">
+            <h2>Загрузите PDF файл</h2>
+            <input type="file" id="pdf-input" accept=".pdf" class="hidden">
+            <button id="upload-pdf" class="button">Выбрать PDF</button>
+        </div>
+        
+        <div class="editor-container hidden" id="editor-container">
+            <div class="canvas-container">
+                <img id="pdf-image" alt="PDF preview">
+                <div class="overlay-container" id="overlay-container"></div>
+                
+                <div class="scale-controls">
+                    <button class="scale-btn" id="scale-up">+</button>
+                    <button class="scale-btn" id="scale-down">-</button>
+                </div>
+            </div>
+            
+            <div class="controls">
+                <input type="file" id="image-input" accept=".png" class="hidden" multiple>
+                <button id="add-image" class="button">+ Добавить изображение</button>
+                <button id="save-pdf" class="button save">Сохранить PDF</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="notification" id="notification">PDF успешно сохранен!</div>
+
+    <!-- Подключаем pdf.js для работы с PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.12.313/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    
+    <script>
+        // Инициализация pdf.js
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.12.313/pdf.worker.min.js';
+        
+        // Элементы DOM
+        const pdfInput = document.getElementById('pdf-input');
+        const uploadPdfBtn = document.getElementById('upload-pdf');
+        const imageInput = document.getElementById('image-input');
+        const addImageBtn = document.getElementById('add-image');
+        const savePdfBtn = document.getElementById('save-pdf');
+        const pdfImage = document.getElementById('pdf-image');
+        const overlayContainer = document.getElementById('overlay-container');
+        const editorContainer = document.getElementById('editor-container');
+        const uploadSection = document.getElementById('upload-section');
+        const scaleUpBtn = document.getElementById('scale-up');
+        const scaleDownBtn = document.getElementById('scale-down');
+        const notification = document.getElementById('notification');
+        
+        // Переменные состояния
+        let pdfDoc = null;
+        let pageNum = 1;
+        let watermarks = [];
+        let currentWatermark = null;
+        let pdfWidth = 0;
+        let pdfHeight = 0;
+        let pdfName = 'document.pdf';
+        let pdfImageObj = null;
+        
+        // Связываем кнопки с input'ами
+        uploadPdfBtn.addEventListener('click', () => pdfInput.click());
+        addImageBtn.addEventListener('click', () => imageInput.click());
+        
+        // Обработка загрузки PDF
+        pdfInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file && file.type === 'application/pdf') {
+                pdfName = file.name;
+                const fileReader = new FileReader();
+                
+                fileReader.onload = function() {
+                    const typedarray = new Uint8Array(this.result);
+                    
+                    pdfjsLib.getDocument(typedarray).promise.then(function(pdf) {
+                        pdfDoc = pdf;
+                        convertPdfToImage();
+                    }).catch(function(error) {
+                        console.error('Ошибка загрузки PDF:', error);
+                        alert('Ошибка загрузки PDF файла');
+                    });
+                };
+                
+                fileReader.readAsArrayBuffer(file);
+            }
+        });
+        
+        // Конвертация PDF в изображение
+        function convertPdfToImage() {
+            pdfDoc.getPage(1).then(function(page) {
+                const viewport = page.getViewport({ scale: 2.0 }); // Увеличиваем масштаб для лучшего качества
+                
+                // Создаем canvas для рендеринга PDF
+                const canvas = document.createElement('canvas');
+                const context = canvas.getContext('2d');
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;
+                
+                // Сохраняем размеры PDF
+                pdfWidth = viewport.width;
+                pdfHeight = viewport.height;
+                
+                const renderContext = {
+                    canvasContext: context,
+                    viewport: viewport
+                };
+                
+                // Рендерим PDF в canvas
+                page.render(renderContext).promise.then(function() {
+                    // Конвертируем canvas в изображение
+                    pdfImageObj = new Image();
+                    pdfImageObj.onload = function() {
+                        pdfImage.src = canvas.toDataURL('image/jpeg', 0.95);
+                        pdfImage.style.width = '100%';
+                        pdfImage.style.height = 'auto';
+                        
+                        // Показываем редактор
+                        editorContainer.classList.remove('hidden');
+                        uploadSection.classList.add('hidden');
+                    };
+                    pdfImageObj.src = canvas.toDataURL('image/jpeg', 0.95);
+                });
+            });
+        }
+        
+        // Масштабирование текущего водяного знака
+        scaleUpBtn.addEventListener('click', () => {
+            if (currentWatermark) {
+                const width = parseFloat(currentWatermark.style.width) || currentWatermark.offsetWidth;
+                const height = parseFloat(currentWatermark.style.height) || currentWatermark.offsetHeight;
+                
+                currentWatermark.style.width = (width * 1.1) + 'px';
+                currentWatermark.style.height = (height * 1.1) + 'px';
+                
+                // Обновляем данные водяного знака
+                const wm = watermarks.find(w => w.element === currentWatermark);
+                if (wm) {
+                    wm.width = width * 1.1;
+                    wm.height = height * 1.1;
+                }
+            }
+        });
+        
+        scaleDownBtn.addEventListener('click', () => {
+            if (currentWatermark) {
+                const width = parseFloat(currentWatermark.style.width) || currentWatermark.offsetWidth;
+                const height = parseFloat(currentWatermark.style.height) || currentWatermark.offsetHeight;
+                
+                if (width > 20 && height > 20) {
+                    currentWatermark.style.width = (width * 0.9) + 'px';
+                    currentWatermark.style.height = (height * 0.9) + 'px';
+                    
+                    // Обновляем данные водяного знака
+                    const wm = watermarks.find(w => w.element === currentWatermark);
+                    if (wm) {
+                        wm.width = width * 0.9;
+                        wm.height = height * 0.9;
+                    }
+                }
+            }
+        });
+        
+        // Показать уведомление
+        function showNotification() {
+            notification.classList.add('show');
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 3000);
+        }
+        
+        // Обработка добавления изображений
+        imageInput.addEventListener('change', function(e) {
+            const files = e.target.files;
+            
+            for (let i = 0; i < files.length; i++) {
+                if (files[i].type === 'image/png') {
+                    addWatermark(files[i]);
+                }
+            }
+            
+            // Сбрасываем значение input, чтобы можно было добавить тот же файл снова
+            imageInput.value = '';
+        });
+        
+        // Добавление водяного знака
+        function addWatermark(file) {
+            const img = new Image();
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                img.src = e.target.result;
+                
+                img.onload = function() {
+                    const watermark = document.createElement('div');
+                    watermark.className = 'watermark';
+                    
+                    const imgElement = document.createElement('img');
+                    imgElement.src = img.src;
+                    imgElement.draggable = false;
+                    
+                    // Добавляем кнопку удаления
+                    const closeBtn = document.createElement('div');
+                    closeBtn.className = 'watermark-close';
+                    closeBtn.innerHTML = '×';
+                    closeBtn.onclick = function(e) {
+                        e.stopPropagation();
+                        const index = watermarks.findIndex(w => w.element === watermark);
+                        if (index !== -1) {
+                            watermarks.splice(index, 1);
+                        }
+                        watermark.remove();
+                        currentWatermark = null;
+                    };
+                    
+                    watermark.appendChild(imgElement);
+                    watermark.appendChild(closeBtn);
+                    overlayContainer.appendChild(watermark);
+                    
+                    // Начальные размеры и позиция
+                    const width = Math.min(img.width, pdfImage.offsetWidth / 3);
+                    const height = (img.height / img.width) * width;
+                    
+                    watermark.style.width = width + 'px';
+                    watermark.style.height = height + 'px';
+                    watermark.style.left = (pdfImage.offsetWidth - width) / 2 + 'px';
+                    watermark.style.top = (pdfImage.offsetHeight - height) / 2 + 'px';
+                    
+                    // Делаем водяной знак перемещаемым и масштабируемым
+                    initDraggable(watermark);
+                    initPinchToZoom(watermark);
+                    
+                    // Сохраняем информацию о водяном знаке
+                    watermarks.push({
+                        element: watermark,
+                        img: img,
+                        x: (pdfImage.offsetWidth - width) / 2,
+                        y: (pdfImage.offsetHeight - height) / 2,
+                        width: width,
+                        height: height
+                    });
+                    
+                    // Устанавливаем как текущий водяной знак
+                    currentWatermark = watermark;
+                };
+            };
+            
+            reader.readAsDataURL(file);
+        }
+        
+        // Функция для перемещения элементов
+        function initDraggable(element) {
+            let isDragging = false;
+            let startX, startY, initialX, initialY;
+            
+            element.addEventListener('mousedown', startDrag);
+            element.addEventListener('touchstart', startDragTouch, { passive: false });
+            
+            function startDrag(e) {
+                if (e.target.classList.contains('watermark-close')) return;
+                
+                e.preventDefault();
+                isDragging = true;
+                startX = e.clientX;
+                startY = e.clientY;
+                initialX = element.offsetLeft;
+                initialY = element.offsetTop;
+                
+                // Устанавливаем как текущий водяной знак
+                currentWatermark = element;
+                
+                document.addEventListener('mousemove', drag);
+                document.addEventListener('mouseup', stopDrag);
+            }
+            
+            function startDragTouch(e) {
+                if (e.target.classList.contains('watermark-close')) return;
+                
+                if (e.touches.length === 1) { // Только если один палец
+                    e.preventDefault();
+                    isDragging = true;
+                    startX = e.touches[0].clientX;
+                    startY = e.touches[0].clientY;
+                    initialX = element.offsetLeft;
+                    initialY = element.offsetTop;
+                    
+                    // Устанавливаем как текущий водяной знак
+                    currentWatermark = element;
+                    
+                    document.addEventListener('touchmove', dragTouch, { passive: false });
+                    document.addEventListener('touchend', stopDrag);
+                }
+            }
+            
+            function drag(e) {
+                if (!isDragging) return;
+                e.preventDefault();
+                const dx = e.clientX - startX;
+                const dy = e.clientY - startY;
+                
+                element.style.left = (initialX + dx) + "px";
+                element.style.top = (initialY + dy) + "px";
+                
+                // Обновляем данные водяного знака
+                const watermark = watermarks.find(w => w.element === element);
+                if (watermark) {
+                    watermark.x = initialX + dx;
+                    watermark.y = initialY + dy;
+                }
+            }
+            
+            function dragTouch(e) {
+                if (!isDragging || e.touches.length !== 1) return;
+                e.preventDefault();
+                const dx = e.touches[0].clientX - startX;
+                const dy = e.touches[0].clientY - startY;
+                
+                element.style.left = (initialX + dx) + "px";
+                element.style.top = (initialY + dy) + "px";
+                
+                // Обновляем данные водяного знака
+                const watermark = watermarks.find(w => w.element === element);
+                if (watermark) {
+                    watermark.x = initialX + dx;
+                    watermark.y = initialY + dy;
+                }
+            }
+            
+            function stopDrag() {
+                isDragging = false;
+                document.removeEventListener('mousemove', drag);
+                document.removeEventListener('touchmove', dragTouch);
+                document.removeEventListener('mouseup', stopDrag);
+                document.removeEventListener('touchend', stopDrag);
+            }
+        }
+        
+        // Функция для масштабирования двумя пальцами
+        function initPinchToZoom(element) {
+            let initialDistance = null;
+            let initialWidth, initialHeight;
+            let initialX, initialY;
+            
+            element.addEventListener('touchstart', handleTouchStart, { passive: false });
+            element.addEventListener('touchmove', handleTouchMove, { passive: false });
+            element.addEventListener('touchend', handleTouchEnd);
+            
+            function handleTouchStart(e) {
+                if (e.touches.length === 2) {
+                    e.preventDefault();
+                    initialDistance = getDistance(e.touches[0], e.touches[1]);
+                    initialWidth = parseFloat(element.style.width);
+                    initialHeight = parseFloat(element.style.height);
+                    initialX = parseFloat(element.style.left);
+                    initialY = parseFloat(element.style.top);
+                    
+                    // Устанавливаем как текущий водяной знак
+                    currentWatermark = element;
+                }
+            }
+            
+            function handleTouchMove(e) {
+                if (e.touches.length === 2 && initialDistance !== null) {
+                    e.preventDefault();
+                    const currentDistance = getDistance(e.touches[0], e.touches[1]);
+                    const scale = currentDistance / initialDistance;
+                    
+                    const newWidth = initialWidth * scale;
+                    const newHeight = initialHeight * scale;
+                    
+                    // Центрируем масштабирование
+                    const dx = (newWidth - initialWidth) / 2;
+                    const dy = (newHeight - initialHeight) / 2;
+                    
+                    element.style.width = newWidth + 'px';
+                    element.style.height = newHeight + 'px';
+                    element.style.left = (initialX - dx) + 'px';
+                    element.style.top = (initialY - dy) + 'px';
+                    
+                    // Обновляем данные водяного знака
+                    const watermark = watermarks.find(w => w.element === element);
+                    if (watermark) {
+                        watermark.width = newWidth;
+                        watermark.height = newHeight;
+                        watermark.x = initialX - dx;
+                        watermark.y = initialY - dy;
+                    }
+                }
+            }
+            
+            function handleTouchEnd() {
+                initialDistance = null;
+            }
+            
+            function getDistance(touch1, touch2) {
+                const dx = touch1.clientX - touch2.clientX;
+                const dy = touch1.clientY - touch2.clientY;
+                return Math.sqrt(dx * dx + dy * dy);
+            }
+        }
+        
+        // Сохранение PDF с водяными знаками
+        savePdfBtn.addEventListener('click', async function() {
+            if (!pdfDoc) {
+                alert('Сначала загрузите PDF файл');
+                return;
+            }
+            
+            if (watermarks.length === 0) {
+                alert('Добавьте хотя бы одно изображение');
+                return;
+            }
+            
+            // Создаем canvas для объединения PDF и водяных знаков
+            const canvas = document.createElement('canvas');
+            const context = canvas.getContext('2d');
+            
+            // Устанавливаем размеры canvas как у оригинального PDF
+            canvas.width = pdfWidth;
+            canvas.height = pdfHeight;
+            
+            // Рисуем PDF на canvas
+            context.drawImage(pdfImageObj, 0, 0, pdfWidth, pdfHeight);
+            
+            // Рисуем водяные знаки на canvas
+            watermarks.forEach(watermark => {
+                const x = parseFloat(watermark.element.style.left) * (pdfWidth / pdfImage.offsetWidth);
+                const y = parseFloat(watermark.element.style.top) * (pdfHeight / pdfImage.offsetHeight);
+                const width = parseFloat(watermark.element.style.width) * (pdfWidth / pdfImage.offsetWidth);
+                const height = parseFloat(watermark.element.style.height) * (pdfHeight / pdfImage.offsetHeight);
+                
+                context.drawImage(watermark.img, x, y, width, height);
+            });
+            
+            // Создаем новый PDF документ
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF({
+                orientation: pdfWidth > pdfHeight ? 'landscape' : 'portrait',
+                unit: 'px',
+                format: [pdfWidth, pdfHeight]
+            });
+            
+            // Добавляем canvas в PDF
+            const imgData = canvas.toDataURL('image/jpeg', 0.95);
+            pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight);
+            
+            // Сохраняем PDF
+            pdf.save(pdfName.replace('.pdf', '-with-watermarks.pdf'));
+            
+            // Показываем уведомление об успешном сохранении
+            showNotification();
+        });
+    </script>
+</body>
+</html>
